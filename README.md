@@ -1,8 +1,30 @@
 # 慧学 · 中小学多智能体教学辅助平台（smartedu-agent）
 
-面向区域级中小学教育平台的**多智能体教学辅助系统**开源实现：以 LangGraph 顶层路由图统一调度
-**备课 / 答疑 / 批改 / 学情** 四个子智能体，配套混合检索、未成年人数据脱敏、教师复核闭环与
-全链路审计，全部核心逻辑可**无密钥离线跑通**（内置确定性 mock 降级）。
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-0.2%2B-1C3C3C)
+![pytest](https://img.shields.io/badge/pytest-25%20passed-2ea44f)
+![离线评测](https://img.shields.io/badge/%E7%A6%BB%E7%BA%BF%E8%AF%84%E6%B5%8B-30%2F30%20%E9%80%9A%E8%BF%87-2ea44f)
+![Mock](https://img.shields.io/badge/%E6%97%A0%E5%AF%86%E9%92%A5-mock%20%E5%8F%AF%E8%B7%91%E9%80%9A-orange)
+![License](https://img.shields.io/badge/license-Apache--2.0-blue)
+
+面向区域级中小学教育平台的**多智能体教学辅助系统**：LangGraph 顶层路由图把教师/学生/家长的请求
+按角色收敛后派发给**备课 / 答疑 / 批改 / 学情**四个子智能体，配合混合检索、未成年人数据脱敏、
+教师复核闭环与全链路审计。
+
+它要解决的是一线真实矛盾——机器产出不能直接进课堂：每个结论句必须带可回查的引用、学生数据先脱敏、
+置信不足宁可澄清或转人工。全部核心逻辑**无密钥可离线跑通**（内置确定性 mock 降级），
+单测 25 项与 30 条离线评测均为 100% 通过。
+
+## 能力概览
+
+| 能力 | 实现要点 | 代码位置 |
+| --- | --- | --- |
+| 角色收敛的路由闸门 | 先按 `ROLE_AGENT_WHITELIST` 收敛候选 Agent，再判意图；置信 ≥ 0.92 才派发，否则两轮澄清后转复核，路由层不"猜着派发" | `backend/app/graphs/router_graph.py` |
+| 四个教学子智能体 | 备课（课标→大纲→课件→组卷→草稿）、答疑（检索→带引用生成→双闸门）、批改（客观题规则判分→主观题要点核分→转复核）、学情（按知识树时间衰减算掌握度→规则预警→LLM 归因） | `backend/app/graphs/lesson_prep.py`、`qa.py`、`grading.py`、`profile.py` |
+| 混合检索 | BGE-M3 语义 + 自研中文 BM25 双路召回 → RRF（k=60）融合 → 重排精排 → 父子块回填；学段×学科元数据过滤贯穿两路；重排故障自动回退 RRF 顺序 | `backend/app/retrieval/hybrid_search.py` |
+| 答案可回查 | 结论句强制携带【来源:文档ID｜页码｜题号】，逐条回查证据集；引用回查 + 一致性双闸门，不过则收紧重生成一次，仍不过即拒答 | `backend/app/safety/citation_checker.py`、`backend/app/safety/risk_policy.py` |
+| 未成年人数据脱敏 | NER + 正则双引擎前置脱敏，占位符进模型、映射表仅存校内会话、结束即销毁；无法可靠脱敏直接拒答 | `backend/app/safety/pii_masker.py` |
+| 教师复核闭环与镜像双缓存 | 复核队列消费 → 教师签发定稿 → 写回镜像缓存（仅"复核定稿"或"相似度 ≥ 0.92 的再验证"可写回，条目绑定 `corpus_version`） | `backend/app/api/routes_admin.py`、`backend/app/db/cache.py` |
 
 ## 项目背景
 
@@ -170,7 +192,34 @@ python eval/run_eval.py --out eval/results.jsonl && python eval/badcase_analysis
 locust -f deploy/locustfile.py --host http://127.0.0.1:8000   # 压测
 ```
 
-## 评测指标（区域平台试运行口径）
+## HTTP API
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/healthz` | 健康检查：mock 模式、语料统计 |
+| POST | `/api/v1/chat` | 统一入口：角色收口 + 意图派发 + 子图执行 |
+| GET | `/api/v1/chat/stream` | SSE 流式输出 |
+| POST | `/api/v1/qa/ask` | 答疑：混合检索 → 带引用生成 → 双闸门 |
+| POST | `/api/v1/qa/review-finalize` | 答疑结果复核定稿 |
+| POST | `/api/v1/lesson/draft` | 备课：课标检索 → 大纲/课件/组卷草稿 |
+| POST | `/api/v1/grading/run` | 批改：客观题规则判分 + 主观题要点核分 |
+| POST | `/api/v1/grading/appeal` | 学生申诉转教师复核 |
+| POST | `/api/v1/profile/report` | 学情：掌握度计算 + 规则预警 + LLM 归因 |
+| GET | `/api/v1/admin/review-queue` | 教师复核队列 |
+| POST | `/api/v1/admin/review-decision` | 复核签发 / 驳回 |
+| GET | `/api/v1/admin/audit` | 决策链审计回放 |
+| GET | `/api/v1/admin/cache-stats` | 镜像双缓存命中统计 |
+
+## 评测指标
+
+### 离线回归（本仓库自测，mock 模式）
+
+| 项目 | 命令 | 实测结果 |
+| --- | --- | --- |
+| 单元测试 | `python -m pytest tests -q` | **25 passed** |
+| 离线评测集 | `python eval/run_eval.py` | **30/30 通过**：路由 8/8、答疑 8/8、批改 8/8（客观 5 + 主观 3）、学情 2/2、安全 4/4（PII 3 + 敏感词 1） |
+
+### 区域平台试运行口径
 
 | 指标 | 口径 | 结果 |
 | --- | --- | --- |
@@ -193,6 +242,12 @@ locust -f deploy/locustfile.py --host http://127.0.0.1:8000   # 压测
 - **拒答优先**：无法可靠脱敏的输入直接拒答转人工，而非"先答了再说"；
 - **人审兜底**：学生可见内容必须通过引用/一致性/敏感词三项检查；成绩评语只有教师签发
   一条下发路径，系统层面不存在自动发布。
+
+## 文档
+
+- [架构设计](docs/architecture.md)：路由状态机、四子图节点链、检索链路、镜像双缓存与模型网关
+- [数据治理](docs/data_governance.md)：多源接入、五步入库、三类切片规范、badcase 归因与下线通道
+- [评测方案](docs/evaluation.md)：离线评测 → 影子对比 → 班级维度灰度 的三段式闸门
 
 ## License
 
