@@ -49,7 +49,7 @@ class Settings:
     milvus_collection: str = field(default_factory=lambda: os.getenv("MILVUS_COLLECTION", "huixue_corpus"))
     redis_url: str = field(default_factory=lambda: os.getenv("REDIS_URL", "redis://localhost:6379/0"))
     database_url: str = field(default_factory=lambda: os.getenv("DATABASE_URL", "sqlite:///./huixue.db"))
-    # ---- 智能体调度阈值（与简历口径一致）----
+    # ---- 智能体调度阈值 ----
     intent_threshold: float = field(default_factory=lambda: float(os.getenv("INTENT_THRESHOLD", "0.92")))
     cache_similarity_threshold: float = field(default_factory=lambda: float(os.getenv("CACHE_SIM_THRESHOLD", "0.92")))
     max_clarify_rounds: int = field(default_factory=lambda: int(os.getenv("MAX_CLARIFY_ROUNDS", "2")))
