@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Dict
 
 from fastapi import Depends, FastAPI
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
@@ -26,6 +27,7 @@ from backend.app.graphs.router_graph import get_router_graph
 from backend.app.safety.pii_masker import get_pii_masker
 
 SEED_DIR = Path(__file__).resolve().parent / "data" / "seed_corpus"
+FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
 
 
 def _bootstrap_corpus() -> Dict[str, Any]:
@@ -121,6 +123,10 @@ def create_app() -> FastAPI:
             yield {"event": "done", "data": "end"}
 
         return EventSourceResponse(event_gen())
+
+    # 静态工作台页面挂载在最后，避免抢占 API 路由
+    if FRONTEND_DIR.is_dir():
+        app.mount("/", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")
 
     return app
 

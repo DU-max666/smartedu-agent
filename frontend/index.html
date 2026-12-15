@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>慧学 SmartEdu · 教学辅助工作台</title>
+<style>
+  :root {
+    --bg: #070b17;
+    --bg-soft: #0c1224;
+    --panel: rgba(18, 26, 46, 0.72);
+    --line: rgba(120, 150, 210, 0.14);
+    --line-strong: rgba(120, 160, 230, 0.28);
+    --text: #e7eefc;
+    --muted: #8b9ac0;
+    --dim: #64739a;
+    --blue: #4f8cff;
+    --cyan: #25d0d8;
+    --violet: #8b7bff;
+    --green: #33d69f;
+    --amber: #ffb547;
+    --red: #ff6b81;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    font-family: "Inter", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    background:
+      radial-gradient(900px 520px at 12% -8%, rgba(79, 140, 255, 0.16), transparent 62%),
+      radial-gradient(760px 440px at 96% 4%, rgba(139, 123, 255, 0.14), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.62;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { max-width: 1440px; margin: 0 auto; padding: 26px 28px 40px; }
+
+  /* ---------- 顶栏 ---------- */
+  header.top { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .logo {
+    width: 46px; height: 46px; border-radius: 14px; flex: none;
+    background: linear-gradient(140deg, var(--blue), var(--violet) 62%, var(--cyan));
+    display: grid; place-items: center; font-size: 20px; font-weight: 700; color: #fff;
+    box-shadow: 0 12px 30px rgba(79, 140, 255, 0.32);
+  }
+  .brand h1 { margin: 0; font-size: 20px; letter-spacing: 0.4px; font-weight: 650; }
+  .brand p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
+
+  .statusbar {
+    margin-left: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 999px; padding: 7px 8px;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 12px; border-radius: 999px; font-size: 12.5px;
+    border: 1px solid var(--line); background: rgba(9, 15, 30, 0.6); color: var(--muted);
+    white-space: nowrap;
+  }
+  .pill b { color: var(--text); font-weight: 600; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
+  .dot.ok { background: var(--green); box-shadow: 0 0 0 4px rgba(51, 214, 159, 0.16); }
+  .dot.warn { background: var(--amber); box-shadow: 0 0 0 4px rgba(255, 181, 71, 0.16); }
+  .dot.bad { background: var(--red); box-shadow: 0 0 0 4px rgba(255, 107, 129, 0.16); }
+
+  /* ---------- 布局 ---------- */
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; margin-top: 22px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); box-shadow: 0 18px 48px rgba(2, 8, 24, 0.42);
+    backdrop-filter: blur(10px);
+  }
+  .card-head {
+    display: flex; align-items: center; gap: 10px;
+    padding: 16px 20px; border-bottom: 1px solid var(--line);
+  }
+  .card-head h2 { margin: 0; font-size: 14.5px; font-weight: 620; letter-spacing: 0.2px; }
+  .card-head .hint { margin-left: auto; color: var(--dim); font-size: 12px; }
+
+  /* ---------- 对话区 ---------- */
+  .chat-card { display: flex; flex-direction: column; min-height: 560px; }
+  .thread { flex: 1; overflow-y: auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+  .msg { display: flex; gap: 10px; align-items: flex-start; }
+  .avatar {
+    width: 30px; height: 30px; border-radius: 9px; flex: none; display: grid; place-items: center;
+    font-size: 12.5px; font-weight: 600; border: 1px solid var(--line-strong);
+  }
+  .avatar.sys { background: rgba(79, 140, 255, 0.16); color: #a9c7ff; }
+  .avatar.me { background: rgba(139, 123, 255, 0.16); color: #c3baff; }
+  .bubble {
+    flex: 1; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line);
+    background: rgba(9, 15, 30, 0.62); white-space: pre-wrap; word-break: break-word;
+  }
+  .msg.me .bubble { background: rgba(139, 123, 255, 0.1); border-color: rgba(139, 123, 255, 0.24); }
+  .bubble .meta-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 9px; }
+  .tag {
+    font-size: 11.5px; padding: 2px 9px; border-radius: 999px;
+    border: 1px solid var(--line-strong); color: var(--muted); background: rgba(79, 140, 255, 0.08);
+  }
+  .tag.good { color: #9df0cd; border-color: rgba(51, 214, 159, 0.34); background: rgba(51, 214, 159, 0.1); }
+  .tag.warn { color: #ffd79a; border-color: rgba(255, 181, 71, 0.34); background: rgba(255, 181, 71, 0.1); }
+  .tag.bad  { color: #ffb3bf; border-color: rgba(255, 107, 129, 0.34); background: rgba(255, 107, 129, 0.1); }
+
+  .composer { border-top: 1px solid var(--line); padding: 14px 18px 16px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .chip {
+    border: 1px solid var(--line); background: rgba(12, 18, 36, 0.7); color: var(--muted);
+    border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer; transition: 0.15s;
+  }
+  .chip:hover { color: var(--text); border-color: var(--line-strong); background: rgba(79, 140, 255, 0.12); }
+  .input-row { display: flex; gap: 10px; align-items: flex-end; }
+  textarea {
+    flex: 1; resize: none; min-height: 46px; max-height: 132px; padding: 12px 14px;
+    border-radius: 13px; border: 1px solid var(--line-strong);
+    background: rgba(7, 11, 23, 0.78); color: var(--text); font: inherit; outline: none;
+  }
+  textarea:focus { border-color: rgba(79, 140, 255, 0.6); box-shadow: 0 0 0 3px rgba(79, 140, 255, 0.12); }
+  button.send {
+    border: 0; border-radius: 13px; padding: 12px 22px; font: inherit; font-weight: 600; cursor: pointer;
+    color: #06101f; background: linear-gradient(135deg, var(--cyan), var(--blue));
+    box-shadow: 0 10px 26px rgba(79, 140, 255, 0.3);
+  }
+  button.send:disabled { opacity: 0.55; cursor: progress; }
+  .foot-note { margin-top: 9px; color: var(--dim); font-size: 11.5px; }
+
+  /* ---------- 侧栏 ---------- */
+  .aside { display: flex; flex-direction: column; gap: 16px; }
+  .kv { padding: 4px 20px 16px; }
+  .kv .row {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    padding: 9px 0; border-bottom: 1px dashed rgba(120, 150, 210, 0.12);
+  }
+  .kv .row:last-child { border-bottom: 0; }
+  .kv .k { color: var(--muted); font-size: 12.5px; }
+  .kv .v { font-weight: 600; font-size: 13px; text-align: right; }
+  .v.mono { font-family: ui-monospace, Consolas, "Courier New", monospace; font-size: 12.5px; }
+  .bar { height: 6px; border-radius: 999px; background: rgba(120, 150, 210, 0.16); overflow: hidden; margin-top: 8px; }
+  .bar > i { display: block; height: 100%; width: 0; border-radius: 999px;
+    background: linear-gradient(90deg, var(--cyan), var(--blue)); transition: width 0.45s ease; }
+  .empty { color: var(--dim); font-size: 12.5px; }
+  .roles { display: flex; gap: 8px; padding: 4px 20px 18px; }
+  .roles button {
+    flex: 1; padding: 8px 0; border-radius: 11px; cursor: pointer; font: inherit; font-size: 13px;
+    border: 1px solid var(--line); background: rgba(9, 15, 30, 0.6); color: var(--muted);
+  }
+  .roles button.on {
+    color: var(--text); border-color: rgba(79, 140, 255, 0.55);
+    background: rgba(79, 140, 255, 0.16);
+  }
+  ol.steps { margin: 0; padding: 6px 20px 18px 34px; color: var(--muted); font-size: 12.5px; }
+  ol.steps li { margin: 5px 0; }
+  footer { margin-top: 22px; color: var(--dim); font-size: 12px; text-align: center; }
+
+  @media (max-width: 1080px) {
+    .grid { grid-template-columns: minmax(0, 1fr); }
+    .statusbar { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">慧</div>
+      <div>
+        <h1>慧学 SmartEdu · 教学辅助工作台</h1>
+        <p>多智能体教学辅助平台 · 备课 / 答疑 / 批改 / 学情 四链路</p>
+      </div>
+    </div>
+    <div class="statusbar">
+      <span class="pill" id="pill-service"><span class="dot" id="dot-service"></span><span id="txt-service">连接中…</span></span>
+      <span class="pill">运行模式 <b id="txt-mode">—</b></span>
+      <span class="pill">文档块 <b id="txt-chunks">—</b></span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="card chat-card">
+      <div class="card-head">
+        <h2>统一入口问答</h2>
+        <span class="hint">POST /api/v1/chat · 路由图自动派发</span>
+      </div>
+      <div class="thread" id="thread">
+        <div class="msg">
+          <div class="avatar sys">系</div>
+          <div class="bubble">
+            你好，我是慧学教学助手。请描述教学场景，我会先判断意图，再交给对应子链路处理：备课、答疑、批改或学情分析。
+            <div class="meta-row"><span class="tag">教师：全链路可用</span><span class="tag">学生：仅答疑/批改/本人学情</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="composer">
+        <div class="chips">
+          <button class="chip" data-q="长度单位换算怎么讲？3千米等于多少米">答疑示例</button>
+          <button class="chip" data-q="帮我批改这次作业，学生答案在系统里">批改示例</button>
+          <button class="chip" data-q="帮我备一节三年级数学课，主题是单位换算">备课示例</button>
+          <button class="chip" data-q="看看S-demo01最近的学习情况">学情示例</button>
+        </div>
+        <div class="input-row">
+          <textarea id="input" rows="1" placeholder="输入教学问题，Enter 发送，Shift + Enter 换行"></textarea>
+          <button class="send" id="send">发送</button>
+        </div>
+        <div class="foot-note">请求经 PII 脱敏后进入路由图；置信度低于闸值会先澄清或转教师复核。</div>
+      </div>
+    </section>
+
+    <aside class="aside">
+      <div class="card">
+        <div class="card-head"><h2>当前身份</h2><span class="hint" id="hint-ref">X-User-Ref: T-001</span></div>
+        <div class="roles">
+          <button class="on" data-role="teacher">教师</button>
+          <button data-role="student">学生</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>路由结果</h2><span class="hint">最近一轮</span></div>
+        <div class="kv" id="meta">
+          <div class="empty">尚未发起请求。</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>链路说明</h2></div>
+        <ol class="steps">
+          <li>角色收口：按身份收窄可用智能体白名单</li>
+          <li>意图辨识：词频打分 + 置信度闸值判定</li>
+          <li>派发执行：命中即调用对应子图</li>
+          <li>安全兜底：引用回查、一致性校验、风险分级</li>
+        </ol>
+      </div>
+    </aside>
+  </div>
+
+  <footer>慧学 SmartEdu · 离线演示环境使用确定性 mock 模型，接口契约与联网模式一致</footer>
+</div>
+
+<script>
+  var API_KEY = "dev-local-key";
+  var ROLES = {
+    teacher: { ref: "T-001", label: "教师" },
+    student: { ref: "S-demo01", label: "学生" }
+  };
+  var role = "teacher";
+  var busy = false;
+
+  var INTENT_LABEL = {
+    qa: "答疑", lesson: "备课", grading: "批改", profile: "学情",
+    chitchat: "闲聊", out_of_scope: "越权拦截", unknown: "未识别"
+  };
+
+  function $(id) { return document.getElementById(id); }
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function setStatus(kind, text) {
+    $("dot-service").className = "dot " + kind;
+    $("txt-service").textContent = text;
+  }
+
+  function loadHealth() {
+    fetch("/healthz")
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        setStatus("ok", "服务在线");
+        $("txt-mode").textContent = data.mock_mode ? "离线 mock" : "联网模型";
+        var corpus = data.corpus || {};
+        $("txt-chunks").textContent = (corpus.chunks !== undefined ? corpus.chunks : 0) + " 块";
+        if (corpus.docs !== undefined) {
+          $("txt-chunks").title = corpus.docs + " 篇文档，子块 " +
+            (corpus.indexed_children !== undefined ? corpus.indexed_children : 0);
+        }
+      })
+      .catch(function () {
+        setStatus("bad", "服务离线");
+        $("txt-mode").textContent = "—";
+        $("txt-chunks").textContent = "—";
+      });
+  }
+
+  function addMessage(who, text, tags) {
+    var wrap = el("div", "msg" + (who === "me" ? " me" : ""));
+    wrap.appendChild(el("div", "avatar " + (who === "me" ? "me" : "sys"),
+                        who === "me" ? "我" : "慧"));
+    var bubble = el("div", "bubble", text);
+    if (tags && tags.length) {
+      var row = el("div", "meta-row");
+      tags.forEach(function (t) { row.appendChild(el("span", "tag " + (t.cls || ""), t.text)); });
+      bubble.appendChild(row);
+    }
+    wrap.appendChild(bubble);
+    $("thread").appendChild(wrap);
+    $("thread").scrollTop = $("thread").scrollHeight;
+    return bubble;
+  }
+
+  function renderMeta(payload) {
+    var box = $("meta");
+    box.innerHTML = "";
+    var conf = typeof payload.confidence === "number" ? payload.confidence : 0;
+    var rows = [
+      ["意图", INTENT_LABEL[payload.intent] || payload.intent || "—"],
+      ["派发智能体", payload.dispatch_target || "未派发"],
+      ["置信度", (conf * 100).toFixed(1) + "%"],
+      ["转教师复核", payload.escalate_review ? "是" : "否"]
+    ];
+    rows.forEach(function (pair) {
+      var row = el("div", "row");
+      row.appendChild(el("span", "k", pair[0]));
+      row.appendChild(el("span", "v mono", pair[1]));
+      box.appendChild(row);
+    });
+    var bar = el("div", "bar");
+    var fill = el("i");
+    bar.appendChild(fill);
+    box.appendChild(bar);
+    fill.style.width = Math.max(0, Math.min(100, conf * 100)) + "%";
+
+    if (payload.clarify_question) {
+      var q = el("div", "row");
+      q.appendChild(el("span", "k", "澄清追问"));
+      q.appendChild(el("span", "v", "已生成"));
+      box.appendChild(q);
+    }
+  }
+
+  function tagsOf(payload) {
+    var tags = [];
+    tags.push({ text: INTENT_LABEL[payload.intent] || payload.intent || "未识别" });
+    if (payload.dispatch_target) tags.push({ text: "→ " + payload.dispatch_target, cls: "good" });
+    if (payload.escalate_review) tags.push({ text: "已转教师复核", cls: "warn" });
+    return tags;
+  }
+
+  function answerText(payload) {
+    if (payload.clarify_question) return payload.clarify_question;
+    if (payload.answer) return payload.answer;
+    var result = payload.result || {};
+    if (result.report) return result.report;
+    if (result.comment) return result.comment;
+    if (result.draft_id) return "备课草稿已生成：" + result.draft_id;
+    return "已完成处理。";
+  }
+
+  function send() {
+    if (busy) return;
+    var text = $("input").value.trim();
+    if (!text) return;
+    addMessage("me", text);
+    $("input").value = "";
+    busy = true;
+    $("send").disabled = true;
+    var pending = addMessage("sys", "处理中…");
+
+    var headers = {
+      "Content-Type": "application/json",
+      "X-Huixue-Key": API_KEY,
+      "X-User-Role": role,
+      "X-User-Ref": ROLES[role].ref
+    };
+    fetch("/api/v1/chat", {
+      method: "POST",
+      headers: headers,
+      body: JSON.stringify({
+        utterance: text,
+        session_id: "web-" + role,
+        result_input: {}
+      })
+    })
+      .then(function (r) {
+        return r.json().then(function (data) { return { ok: r.ok, status: r.status, data: data }; });
+      })
+      .then(function (res) {
+        pending.parentNode.remove();
+        if (!res.ok) {
+          var detail = res.data && res.data.detail ? res.data.detail : "请求失败";
+          addMessage("sys", "[" + res.status + "] " + detail, [{ text: "错误", cls: "bad" }]);
+          return;
+        }
+        addMessage("sys", answerText(res.data), tagsOf(res.data));
+        renderMeta(res.data);
+      })
+      .catch(function () {
+        pending.parentNode.remove();
+        addMessage("sys", "网络异常，请确认服务已启动。", [{ text: "错误", cls: "bad" }]);
+      })
+      .then(function () {
+        busy = false;
+        $("send").disabled = false;
+        $("input").focus();
+      });
+  }
+
+  $("send").addEventListener("click", send);
+  $("input").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      send();
+    }
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(".chip"), function (chip) {
+    chip.addEventListener("click", function () {
+      $("input").value = chip.getAttribute("data-q");
+      $("input").focus();
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(".roles button"), function (btn) {
+    btn.addEventListener("click", function () {
+      Array.prototype.forEach.call(document.querySelectorAll(".roles button"), function (b) {
+        b.classList.remove("on");
+      });
+      btn.classList.add("on");
+      role = btn.getAttribute("data-role");
+      $("hint-ref").textContent = "X-User-Ref: " + ROLES[role].ref;
+    });
+  });
+
+  loadHealth();
+
+  // 支持 /?q=... 直达一次问答（便于分享具体示例与静态预览）
+  var preset = new URLSearchParams(location.search).get("q");
+  if (preset) {
+    $("input").value = preset;
+    send();
+  }
+</script>
+</body>
+</html>

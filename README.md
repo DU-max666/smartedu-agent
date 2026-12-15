@@ -2,7 +2,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![LangGraph](https://img.shields.io/badge/LangGraph-0.2%2B-1C3C3C)
-![pytest](https://img.shields.io/badge/pytest-25%20passed-2ea44f)
+![pytest](https://img.shields.io/badge/pytest-157%20passed-2ea44f)
 ![离线评测](https://img.shields.io/badge/%E7%A6%BB%E7%BA%BF%E8%AF%84%E6%B5%8B-30%2F30%20%E9%80%9A%E8%BF%87-2ea44f)
 ![Mock](https://img.shields.io/badge/%E6%97%A0%E5%AF%86%E9%92%A5-mock%20%E5%8F%AF%E8%B7%91%E9%80%9A-orange)
 ![License](https://img.shields.io/badge/license-Apache--2.0-blue)
@@ -13,7 +13,22 @@
 
 它要解决的是一线真实矛盾——机器产出不能直接进课堂：每个结论句必须带可回查的引用、学生数据先脱敏、
 置信不足宁可澄清或转人工。全部核心逻辑**无密钥可离线跑通**（内置确定性 mock 降级），
-单测 25 项与 30 条离线评测均为 100% 通过。
+单测 157 项与 30 条离线评测均为 100% 通过。
+
+![教学辅助工作台](docs/assets/web.png)
+
+## 界面预览
+
+仓库自带单文件工作台 `frontend/index.html`（原生 HTML/CSS/JS，零依赖、无构建步骤），由 FastAPI
+直接挂载在根路径，启动服务后打开 <http://127.0.0.1:8000/> 即可使用：
+
+- **状态条**：实时读取 `/healthz`，展示服务状态、运行模式（离线 mock / 联网模型）与语料文档块数；
+- **对话区**：一次请求走统一入口 `/api/v1/chat`，由顶层路由图完成角色收口与意图派发，答案原样回显；
+- **路由侧栏**：展示意图、派发智能体、置信度（含进度条）、是否转教师复核；仅在接口返回对应字段时渲染，
+  低置信时额外提示已生成澄清追问；
+- **身份切换**：教师 / 学生两档，学生侧只能触达答疑、批改与本人学情，越权意图由后端拦截。
+
+支持直达示例：打开 `http://127.0.0.1:8000/?q=帮我批改作业打分` 会自动发起一次问答并渲染结果。
 
 ## 能力概览
 
@@ -115,7 +130,8 @@ smartedu-agent/
 │   │   ├── db/                # SQLAlchemy 模型 + 镜像双缓存
 │   │   └── gateway/           # OpenAI 兼容模型网关
 │   └── prompts/               # 四个子 Agent 系统提示词（原创）
-├── docs/                      # 架构 / 数据治理 / 评测设计
+├── frontend/                  # 零依赖 Web 工作台（单文件 index.html）
+├── docs/                      # 架构 / 数据治理 / 评测设计 + assets 界面截图
 ├── eval/                      # 评测集、评测与 badcase 归因脚本
 ├── scripts/                   # Milvus 初始化、语料入库
 ├── deploy/                    # Dockerfile / compose / locust
@@ -149,6 +165,13 @@ python scripts/init_milvus.py                     # （可选）真实 Milvus �
 ```bash
 uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
 ```
+
+浏览器打开 <http://127.0.0.1:8000/> 即为教学辅助工作台（静态页与 API 同源，无需另起前端服务）。
+
+**mock 模式说明**：`.env` 不配置任何模型密钥时自动进入确定性 mock——哈希 n-gram 嵌入、词面覆盖重排、
+注入式评分、镜像缓存。此时 `/healthz` 返回 `"mock_mode": true`；检索、路由、脱敏、引用回查、风险分级
+与双缓存链路全部真实执行，只有"文本生成"一步由确定性函数替代，因此离线也能完整演示与回归。
+配置 `OPENAI_API_KEY` / `OPENAI_BASE_URL` 后重启即切换为联网模式，接口路径与返回结构保持一致。
 
 或使用 Docker（api + Milvus + Redis + PostgreSQL 一键编排）：
 
@@ -186,7 +209,7 @@ curl "http://127.0.0.1:8000/api/v1/admin/review-queue" \
 ### 5. 评测与测试
 
 ```bash
-python -m pytest tests -q                 # 25 项单测，离线通过
+python -m pytest tests -q                 # 157 项单测，离线通过（约 3s，无网络依赖）
 python eval/run_eval.py                   # 30 条评测集
 python eval/run_eval.py --out eval/results.jsonl && python eval/badcase_analysis.py eval/results.jsonl
 locust -f deploy/locustfile.py --host http://127.0.0.1:8000   # 压测
@@ -216,7 +239,7 @@ locust -f deploy/locustfile.py --host http://127.0.0.1:8000   # 压测
 
 | 项目 | 命令 | 实测结果 |
 | --- | --- | --- |
-| 单元测试 | `python -m pytest tests -q` | **25 passed** |
+| 单元测试 | `python -m pytest tests -q` | **157 passed**（2.4s，离线） |
 | 离线评测集 | `python eval/run_eval.py` | **30/30 通过**：路由 8/8、答疑 8/8、批改 8/8（客观 5 + 主观 3）、学情 2/2、安全 4/4（PII 3 + 敏感词 1） |
 
 ### 区域平台试运行口径
