@@ -6,8 +6,8 @@
 2. 双模降级 —— 未配置密钥时自动切换 ``MockBackend``，返回确定性结果，
    调用方可通过 ``mock_example`` 注入本场景的确定性算法输出，
    保证无密钥环境下备课/答疑/批改/学情全链路与单测可离线跑通；
-3. 语义缓存 —— 以 (模型, 场景, 规范化消息) 的 SHA256 为键做进程内 LRU 缓存，
-   与 db.cache 的"镜像双缓存"分层解耦：这里只缓存原始补全，不做业务写回；
+3. 语义缓存 —— 以 (模型, 场景, 规范化消息[, mock 示例]) 的 SHA256 为键做进程内
+   LRU 缓存，与 db.cache 的"镜像双缓存"分层解耦：这里只缓存原始补全，不做业务写回；
 4. 令牌桶限流 + 指数退避重试，仅对 429/5xx/网络错误重试，业务错误快速失败。
 """
 from __future__ import annotations
@@ -72,12 +72,19 @@ class LRUSemanticCache:
         self._store: "OrderedDict[str, str]" = OrderedDict()
 
     @staticmethod
-    def make_key(model: str, scene: str, messages: List[Dict[str, str]]) -> str:
+    def make_key(model: str, scene: str, messages: List[Dict[str, str]],
+                 extra: Optional[Any] = None) -> str:
         def _norm(m: Dict[str, str]) -> str:
             content = re.sub(r"\s+", " ", m.get("content", "")).strip()
             return f"{m.get('role', 'user')}:{content}"
 
         normalized = "|".join(_norm(m) for m in messages)
+        # mock 模式下 mock_example 才是真正的答案来源（同一段固定提问、不同学情），
+        # 必须参与键构造，否则后续请求会命中首个样例的缓存文本
+        if extra is not None:
+            tail = extra if isinstance(extra, str) else json.dumps(
+                extra, ensure_ascii=False, sort_keys=True)
+            normalized = f"{normalized}::{tail}"
         digest = hashlib.sha256(f"{model}::{scene}::{normalized}".encode("utf-8")).hexdigest()
         return digest
 
@@ -141,7 +148,11 @@ class ModelGateway:
         if scene not in ALLOWED_SCENES:
             raise GatewayError(f"未知场景: {scene}")
         self._stats[scene] += 1
-        key = LRUSemanticCache.make_key(self.settings.chat_model, scene, messages)
+        # mock 模式下把注入的确定性样例算进缓存键：批改/学情等场景的提问文本是
+        # 固定的模板，真正的差异全在 mock_example 里，只用 messages 做键会串答案
+        key = LRUSemanticCache.make_key(
+            self.settings.chat_model, scene, messages,
+            extra=mock_example if self.settings.mock_mode else None)
         hit = self.cache.get(key)
         if hit is not None:
             return GatewayResult(text=hit, scene=scene, model=self.settings.chat_model, cached=True)

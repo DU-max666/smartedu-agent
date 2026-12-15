@@ -101,3 +101,27 @@ def test_comment_is_suggestion_only():
     assert out["audit_trail"][-1]["decision"] == "suggestion_only"
     assert out["audit_trail"][-1]["detail"] == {"signed": False}
     assert out["comment"]
+
+
+def test_comment_reflects_each_student_not_first_cached_text():
+    """评语提问文本是固定模板，差异只在学情数据里，不能被语义缓存串用。"""
+    good = grading.draft_comment({"objective_results": [{"correct": True}] * 8,
+                                  "subjective_results": [{"score": 9.0}]})
+    weak = grading.draft_comment({"objective_results": [{"correct": False}] * 8,
+                                  "subjective_results": [{"score": 2.0}]})
+
+    assert good["comment"] != weak["comment"]
+    assert "8/8" in good["comment"] and "0/8" in weak["comment"]
+
+
+def test_gateway_cache_key_separates_injected_mock_examples():
+    from backend.app.gateway.model_gateway import ModelGateway
+
+    gateway = ModelGateway()
+    messages = [{"role": "user", "content": "固定提问模板"}]
+    first = gateway.chat(messages, scene="grading", mock_example="甲同学评语")
+    second = gateway.chat(messages, scene="grading", mock_example="乙同学评语")
+    repeat = gateway.chat(messages, scene="grading", mock_example="甲同学评语")
+
+    assert first.text != second.text
+    assert repeat.text == first.text and repeat.cached is True

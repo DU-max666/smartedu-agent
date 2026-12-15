@@ -2,7 +2,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![LangGraph](https://img.shields.io/badge/LangGraph-0.2%2B-1C3C3C)
-![pytest](https://img.shields.io/badge/pytest-157%20passed-2ea44f)
+![pytest](https://img.shields.io/badge/pytest-159%20passed-2ea44f)
 ![离线评测](https://img.shields.io/badge/%E7%A6%BB%E7%BA%BF%E8%AF%84%E6%B5%8B-30%2F30%20%E9%80%9A%E8%BF%87-2ea44f)
 ![Mock](https://img.shields.io/badge/%E6%97%A0%E5%AF%86%E9%92%A5-mock%20%E5%8F%AF%E8%B7%91%E9%80%9A-orange)
 ![License](https://img.shields.io/badge/license-Apache--2.0-blue)
@@ -13,7 +13,7 @@
 
 它要解决的是一线真实矛盾——机器产出不能直接进课堂：每个结论句必须带可回查的引用、学生数据先脱敏、
 置信不足宁可澄清或转人工。全部核心逻辑**无密钥可离线跑通**（内置确定性 mock 降级），
-单测 157 项与 30 条离线评测均为 100% 通过。
+单测 159 项与 30 条离线评测均为 100% 通过。
 
 ![教学辅助工作台](docs/assets/web.png)
 
@@ -209,7 +209,7 @@ curl "http://127.0.0.1:8000/api/v1/admin/review-queue" \
 ### 5. 评测与测试
 
 ```bash
-python -m pytest tests -q                 # 157 项单测，离线通过（约 3s，无网络依赖）
+python -m pytest tests -q                 # 159 项单测，离线通过（约 3s，无网络依赖）
 python eval/run_eval.py                   # 30 条评测集
 python eval/run_eval.py --out eval/results.jsonl && python eval/badcase_analysis.py eval/results.jsonl
 locust -f deploy/locustfile.py --host http://127.0.0.1:8000   # 压测
@@ -239,7 +239,7 @@ locust -f deploy/locustfile.py --host http://127.0.0.1:8000   # 压测
 
 | 项目 | 命令 | 实测结果 |
 | --- | --- | --- |
-| 单元测试 | `python -m pytest tests -q` | **157 passed**（2.4s，离线） |
+| 单元测试 | `python -m pytest tests -q` | **159 passed**（2.2s，离线） |
 | 离线评测集 | `python eval/run_eval.py` | **30/30 通过**：路由 8/8、答疑 8/8、批改 8/8（客观 5 + 主观 3）、学情 2/2、安全 4/4（PII 3 + 敏感词 1） |
 
 ### 区域平台试运行口径
